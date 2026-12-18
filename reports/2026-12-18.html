@@ -1,0 +1,428 @@
+<!doctype html><html lang="zh-CN" data-theme="light"><head>
+<!-- 盘前汇总 API 备忘，仅供生成器使用，HTML 不联网采集。
+北京时间 上一 A 股交易日 15:00 至当日 08:00，含休市日。按发布时间过滤，逐页回溯到起点。游标重复或空页停止，覆盖不足记缺口。相同事件合并，保留时间与原文。精选约 15 条，不足不补。原报保留 10 条，未逐条复核到分钟，另选东方财富 5 条。
+东方财富 GET https://np-weblist.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=20&req_trace=1&sortEnd=
+data.fastNewsList[] 取 showTime,title,summary,stockList,code。下一页 sortEnd=data.sortEnd，原文 https://finance.eastmoney.com/a/{code}.html
+新浪 GET https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=100&zhibo_id=152&tag_id=0&dire=f&dpc=1&pagesize=100&type=1
+result.data.feed.list[] 取 create_time,rich_text，page 递增。两者实测无需密钥，非稳定性承诺。
+财联社 GET https://www.cls.cn/v1/roll/get_roll_list 需要动态签名，建议用 AKShare stock_news_global_cls(symbol="重点") 或 "全部"。默认最近20条。data.roll_data[] 的 ctime 为秒级 Unix 时间，转北京时间，取 title,content,level。
+AKShare 备选函数 stock_news_global_ths() / stock_news_global_futu() / stock_news_global_sina() / stock_news_global_em()
+https://github.com/akfamily/akshare/blob/main/akshare/stock/research/stock_info.py
+港交所 RSS 取 item 的 title,link,pubDate
+https://www.hkex.com.hk/Services/RSS-Feeds/News-Releases?sc_lang=en
+https://www.hkex.com.hk/Services/RSS-Feeds/regulatory-announcements?sc_lang=en
+遵循各源使用条款。输出前转义外部文本并校验链接。
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A股盘面 · 2026-12-18 盘前早报</title>
+<!-- 主题与布局。后段规则包含响应式覆盖，保留 dark 和 light 两套颜色。 -->
+<style>
+
+/* 默认浅色主题；加 data-theme="dark" 切深色 */
+:root {
+  color-scheme: light;
+  --bg:#f3f5f9; --card:#ffffff; --card2:#e9edf3; --line:#cbd5e3;
+  --txt:#18222f; --muted:#5a6b82; --dim:#3f4f66;
+  --up:#e03131; --down:#0a8a5c; --amber:#a97b08; --purple:#6d4fd6; --warn:#cf3f54;
+  --cyan:#0b8f80;
+  /* 语义辅助变量（供明暗双主题覆盖） */
+  --body-txt:#28364a; --fact-txt:#2f4057; --cview-txt:#85650f;
+  --bar-bg:rgba(255,255,255,.9); --pop-bg:#ffffff; --neu:#8fa0b6;
+  --shadow:0 8px 22px rgba(15,23,42,.14);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:#0a0e14; --card:#131822; --card2:#0e131c; --line:#243044;
+  --txt:#f2f5fa; --muted:#9db1cc; --dim:#a8b8cf;
+  --up:#ff4d4f; --down:#00b578; --amber:#f8c65c; --purple:#a78bfa; --warn:#ff7885;
+  --cyan:#4fd1c5;
+  --body-txt:#dbe6f8; --fact-txt:#d5dfef; --cview-txt:#e8d9b5;
+  --bar-bg:rgba(10,14,20,.95); --pop-bg:#0e1624; --neu:#56617a;
+  --shadow:0 10px 28px rgba(0,0,0,.5);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+body { background:var(--bg); color:var(--body-txt); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; line-height:1.75; padding:16px 12px 48px; font-size:16px; }
+.wrap { max-width:720px; margin:0 auto; }
+b, strong { color:var(--txt); font-variant-numeric:tabular-nums; }
+.up { color:var(--up) !important; font-weight:inherit; font-variant-numeric:tabular-nums; }
+.down { color:var(--down) !important; font-weight:inherit; font-variant-numeric:tabular-nums; }
+header { border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:12px; }
+h1 { font-size:25px; letter-spacing:.5px; line-height:1.35; }
+h1 .mode { color:var(--up); font-weight:800; }
+.sub { color:var(--muted); font-size:13px; margin-top:5px; }
+.muted { color:var(--muted); font-size:13.5px; }
+.parambar { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+.parambar > span { background:var(--card2); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font-size:12.5px; color:var(--dim); }
+.parambar b { color:var(--txt); }
+.toc { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:7px; background:var(--bar-bg); backdrop-filter:blur(10px); padding:9px 2px; padding-right:44px; margin:0 -12px 16px; border-bottom:1px solid var(--line); }
+.toc a, .toc-drop summary { flex:0 0 auto; font-size:13px; color:var(--dim); text-decoration:none; border:1px solid var(--line); border-radius:14px; padding:5px 13px; background:var(--card2); white-space:nowrap; cursor:pointer; }
+.toc a:active, .toc-drop summary:active { color:var(--up); border-color:var(--up); }
+.toc-drop { position:relative; flex:0 0 auto; }
+.toc-drop summary { list-style:none; }
+.toc-drop summary::-webkit-details-marker { display:none; }
+.toc-drop summary::after { content:" ▾"; color:var(--muted); }
+.toc-drop[open] summary::after { content:" ▴"; }
+.toc-sub { display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:60; background:var(--pop-bg); border:1px solid var(--line); border-radius:10px; padding:6px; min-width:min(280px,88vw); max-height:62vh; overflow-y:auto; box-shadow:var(--shadow); }
+.toc-drop[open] .toc-sub { display:block; }
+.toc-sub a { display:block; border:none; border-radius:7px; padding:8px 10px; font-size:13px; color:var(--dim); white-space:normal; line-height:1.5; }
+.toc-sub a:hover, .toc-sub a:active { color:var(--up); background:var(--card2); }
+.theme-toggle { position:fixed; top:8px; right:8px; z-index:300; width:36px; height:36px; display:flex; align-items:center; justify-content:center; font-size:17px; line-height:1; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--txt); cursor:pointer; box-shadow:var(--shadow); transition:transform .12s ease; -webkit-tap-highlight-color:transparent; }
+.theme-toggle:active { transform:scale(.92); }
+h2 { font-size:18px; margin:26px 0 12px; padding-left:10px; border-left:3px solid var(--cyan); color:var(--txt); }
+h2::after { content:""; display:block; width:52px; height:2px; margin-top:4px; background:linear-gradient(90deg,var(--cyan),rgba(79,209,197,0)); }
+/* ===== 决策卡盘面模块 ===== */
+.vb-mark { flex:0 0 auto; min-width:30px; text-align:center; font-weight:800; border-radius:6px; padding:1px 0; height:fit-content; }
+.v-ok { color:var(--up); border:1px solid var(--up); background:rgba(255,77,79,.08); }
+.v-fail { color:var(--down); border:1px solid var(--down); background:rgba(0,181,120,.08); }
+.v-part { color:var(--amber); border:1px solid var(--amber); background:rgba(248,198,92,.08); }
+.v-pend { color:var(--muted); border:1px solid var(--muted); background:rgba(157,177,204,.08); }
+/* ===== 事件卡（盘前精选 · 15 条股） ===== */
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px; margin-bottom:12px; position:relative; overflow:hidden; }
+.card::before { content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--cyan),rgba(79,209,197,0)); }
+.card.dir-pos { border-left:3px solid var(--up); }
+.card.dir-neg { border-left:3px solid var(--down); }
+.card.dir-neu { border-left:3px solid var(--neu); }
+.card.dir-div { border-left:3px solid var(--amber); }
+.dir { font-weight:800; }
+.dir-pos { color:var(--up); }
+.dir-neg { color:var(--down); }
+.dir-neu { color:var(--muted); }
+.dir-div { color:var(--amber); }
+.card-head { display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+.card-head h3 { font-size:17px; line-height:1.45; flex:1 1 240px; }
+.idx { color:var(--cyan); font-size:13px; font-family:ui-monospace,Consolas,monospace; padding:2px 8px; background:var(--card2); border:1px solid var(--line); border-radius:6px; font-weight:700; }
+.idx-pos { color:var(--up); border-color:rgba(255,77,79,.45); }
+.idx-neg { color:var(--down); border-color:rgba(0,181,120,.45); }
+.idx-neu { color:var(--muted); border-color:var(--line); }
+.idx-div { color:var(--amber); border-color:rgba(248,198,92,.45); }
+.badge { font-size:12px; padding:2px 9px; border-radius:10px; border:1px solid var(--line); white-space:nowrap; font-weight:700; }
+.badge-high { color:var(--up); border-color:var(--up); background:rgba(255,77,79,.1); }
+.badge-mid-high { color:var(--purple); border-color:var(--purple); background:rgba(167,139,250,.1); }
+.badge-mid { color:var(--dim); border-color:var(--dim); background:rgba(168,184,207,.08); }
+.badge-low { color:var(--muted); border-color:var(--muted); background:rgba(157,177,204,.08); }
+.meta { font-size:13px; color:var(--muted); margin:8px 0; line-height:1.65; }
+.fact { font-size:14.5px; color:var(--fact-txt); background:var(--card2); border-left:3px solid var(--cyan); padding:8px 12px; border-radius:0 8px 8px 0; margin:8px 0; line-height:1.75; }
+.src-line { margin-top:8px; font-size:13.5px; }
+.source { color:var(--cyan); text-decoration:none; }
+.rows { margin:8px 0; }
+.row { display:flex; gap:8px; margin:9px 0; font-size:14px; }
+.row .lbl { flex:0 0 62px; color:var(--amber); font-weight:600; padding-top:1px; }
+.row .txt { color:var(--body-txt); flex:1; }
+.score-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.score { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--card2); }
+.score-head { font-size:12.5px; font-weight:700; color:var(--amber); padding:6px 10px; border-bottom:1px solid var(--line); }
+.score-body { padding:7px 10px; font-size:13.5px; color:var(--muted); }
+.score-body b { color:var(--txt); }
+.chip { font-size:13px; border:1px solid var(--line); border-radius:6px; padding:6px 9px; background:var(--card2); color:var(--body-txt); line-height:1.55; }
+.chip b { color:var(--cyan); }
+.tier { color:var(--purple); font-size:12px; margin-right:5px; font-weight:600; }
+.pos { font-size:12px; margin-left:5px; border-radius:4px; padding:0 5px; }
+.risk { margin-top:9px; color:var(--warn); background:rgba(255,120,133,.07); border:1px dashed rgba(255,120,133,.4); border-radius:6px; padding:7px 11px; font-size:13.5px; }
+.counterview { margin-top:9px; background:rgba(248,198,92,.06); border:1px dashed rgba(248,198,92,.45); border-radius:6px; padding:8px 12px; font-size:13.5px; }
+.counterview .cv-head { color:var(--amber); font-weight:700; margin-bottom:4px; }
+.counterview ul { padding-left:18px; margin:0; }
+.counterview li { margin:4px 0; color:var(--cview-txt); }
+.rotation-radar { display:flex; flex-direction:column; gap:8px; }
+.radar-q { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+.radar-title { font-weight:700; font-size:14px; color:var(--txt); margin-bottom:6px; }
+.radar-title em { font-style:normal; color:var(--muted); font-weight:400; font-size:12px; margin-left:6px; }
+.radar-body { display:flex; flex-direction:column; gap:4px; }
+.radar-item { font-size:13.5px; color:var(--dim); background:var(--card2); border-radius:6px; padding:5px 10px; line-height:1.55; }
+.timetable { display:flex; flex-direction:column; }
+.tt-item { display:flex; gap:10px; padding:7px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+.tt-item:last-child { border-bottom:none; }
+.tt-time { flex:0 0 74px; color:var(--amber); font-weight:700; font-family:ui-monospace,Consolas,monospace; font-size:13px; padding-top:1px; }
+.tt-text { flex:1; color:var(--body-txt); }
+.mom-winrate { color:var(--amber); font-size:14px; font-weight:700; margin:6px 0; }
+.mom-table { width:100%; border-collapse:collapse; font-size:14px; margin-top:4px; }
+.mom-table th, .mom-table td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; line-height:1.6; }
+.mom-table th { background:var(--card2); color:var(--cyan); font-weight:700; }
+.limit-up { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+.lu-ladder { font-size:14px; color:var(--txt); line-height:1.9; white-space:pre-line; }
+.lu-stats { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.lu-stat { background:var(--card2); border:1px solid var(--line); border-radius:6px; padding:4px 9px; font-size:12.5px; color:var(--dim); }
+.lu-row { display:flex; gap:10px; font-size:14px; padding:4px 0; border-bottom:1px dashed var(--line); }
+.lu-row:last-child { border-bottom:none; }
+.lu-row b { flex:0 0 96px; color:var(--up); }
+.lu-row span { color:var(--dim); }
+footer { margin-top:32px; border-top:1px solid var(--line); padding-top:12px; color:var(--muted); font-size:13.5px; line-height:1.75; }
+@media (max-width:640px) {
+  body { padding:12px 10px 40px; font-size:16px; }
+  h1 { font-size:21px; }
+  h2 { font-size:17px; margin:22px 0 10px; }
+  .toc { margin:0 -10px 14px; }
+  .mom-table { display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+}
+
+/* —— 复盘页补丁：模板缺失 .seg / .chips 规则 —— */
+.fact .seg, .row .txt .seg { margin:0 0 6px; }
+.fact .seg:last-child, .row .txt .seg:last-child { margin-bottom:0; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; }
+.chip  { flex:1 1 268px; }
+
+
+.mode{color:var(--up);font-weight:800}.parambar{display:flex;flex-wrap:wrap;gap:6px}.parambar>span{max-width:100%;overflow-wrap:anywhere}.section-source,.source,.sub,.parambar>span,.meta,.badge,.score-head,.score-body,.risk,.tt-time,.lu-stat,.radar-item,.toc a,footer{font-size:14px}
+.wrap{min-width:0}.tt-item{border-left:2px solid var(--line);padding-left:10px;margin-left:5px}.tt-time{flex-basis:105px}.toc{margin-left:0;margin-right:0;padding-right:5px}.score-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card h3{font-size:clamp(16px,4vw,19px);margin:0}.card,.fact,.counterview,.lu-ladder,.mom-table{overflow-wrap:anywhere}
+@media(max-width:650px){.mob-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.mob-table,.mob-table tbody,.mob-table tr,.mob-table td{display:block;width:100%}.mob-table tr{margin:7px 0}.mob-table td{border-bottom:0}.mob-table td:last-child{border-bottom:1px solid var(--line)}.mob-table td:before{content:attr(data-label) "：";font-weight:bold;color:var(--cyan)}}
+
+.pulse-grid{display:grid;grid-template-columns:1fr;gap:10px}.pulse,.glance,.kpi-strip>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.pulse-card{border:1px solid var(--line);border-radius:10px;background:var(--card2);padding:10px 12px}.pulse-card h3{margin:0}.pulse-card .meta{margin:2px 0 5px}.pulse-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 0;font-variant-numeric:tabular-nums}
+.kpi-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}.kpi-strip b,.kpi-strip small,.kpi-strip span{display:block}.kpi-strip small,.kpi-strip span{color:var(--muted);overflow-wrap:anywhere}.kpi-strip b{font-size:clamp(16px,3vw,22px);font-weight:720}.kpi-strip small{font-size:14px}
+.market-full,.event-detail{padding:8px 0}.market-full summary,.event-detail summary{color:var(--cyan);cursor:pointer;font-weight:700;padding:5px 0}.full-market{margin-top:6px}
+.event-tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}.event-tools input,.event-tools select{max-width:100%;background:var(--card);color:var(--txt);border:1px solid var(--line);font:inherit;font-size:14px;border-radius:8px;padding:5px 9px}.event-tools input{min-width:155px;flex:1}
+@media(min-width:750px){.pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi-strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+[hidden]{display:none!important}
+:root{--glass:#ffffffb8;--edge:#ffffffdb;--line:#203d7219;--cyan:#245dcd;--txt:#102449;--muted:#526586;--up:#cf304e;--down:#008261;--sky:#ecf2fc;--tint:#397aff12;--dock:#ffffffc9}
+html[data-theme=dark]{--glass:#14233ce0;--edge:#d1edff29;--line:#aacaff26;--cyan:#95c7ff;--txt:#f1f7ff;--muted:#afc2de;--sky:#080f20;--tint:#80baff16;--dock:#142446db;--up:#ff8197;--down:#51dfb2}
+body{background:radial-gradient(ellipse at 88% 7%,#9196ff45,transparent 49%),radial-gradient(ellipse at 4% 30%,#40dfff2b,transparent 54%),var(--sky);background-attachment:fixed;padding:26px 3vw 110px;color:var(--txt);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
+.wrap>*{grid-column:1/-1;min-width:0;margin:0}
+#sec-market{grid-column:1}#sec-limitup{grid-column:2}
+.wrap header{position:relative;text-align:left;padding:0;border:0;background:none}
+header h1{display:flex;align-items:center;gap:12px;color:var(--txt);font-size:26px;margin:0;letter-spacing:-.6px}
+.logo{width:40px;height:40px;background:linear-gradient(145deg,#46caff,#2256ec 65%,#694af2);border-radius:13px;box-shadow:0 5px 14px #215de834,inset 0 1px 2px white}
+header .sub{font-size:13px;margin:5px 0 18px;color:var(--muted)}
+#themeToggle{position:absolute;top:0;right:0;font-size:21px;width:42px;height:42px;color:var(--txt);border-radius:50%}
+.wrap section,.wrap footer,.kpi-strip>div,.glance,#themeToggle,.wrap .toc{border:1px solid var(--edge);background:var(--glass);box-shadow:inset 0 1px 1px var(--edge),0 8px 30px #183e8010,0 1px 3px #173c7310;border-radius:24px;padding:22px;backdrop-filter:blur(24px) saturate(145%)}
+#themeToggle{padding:0;border-radius:50%}
+header .glance{isolation:isolate;position:relative;overflow:hidden;background:linear-gradient(106deg,var(--glass) 28%,#73cbff33 80%,#998bff40);padding:22px 32% 23px 26px;font-size:17px;font-weight:550;color:var(--txt);margin:0}
+.glance>b{display:block;color:var(--cyan);font-size:14px;margin-bottom:6px}
+.glance svg{position:absolute;right:0;top:0;width:37%;height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,black 48%)}
+.kpi-strip{gap:16px;margin-top:16px}
+.kpi-strip>div{padding:16px 20px;position:relative;overflow:hidden}
+.kpi-strip span{font-size:14px}.kpi-strip small{font-size:12px}.kpi-strip b{font-size:clamp(20px,2vw,29px);letter-spacing:-.6px;line-height:1.9}
+.kpi-strip i{font-style:normal}
+.kpi-strip>div:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(160px at var(--x,-200px) var(--y,0),#94dcff55,transparent)}
+.wrap h2{font-size:19px;letter-spacing:0;color:var(--txt);margin:0 0 16px;border:0;padding:0}
+.wrap h2:before{content:"";display:inline-block;width:5px;height:17px;background:linear-gradient(#4dcaff,#465cfb);border-radius:5px;vertical-align:-2px;margin-right:10px}
+.pulse-grid{grid-template-columns:1fr 1fr;gap:12px 24px}
+.pulse-card:first-child{grid-row:span 2}
+.pulse-card{background:none;padding:0;border:0;min-width:0}
+.pulse-card h3{font-size:15px;color:var(--txt)}
+.pulse-row{font-size:14px;padding:5px 0;align-items:center;border-bottom:1px solid var(--line)}
+.pulse-row b{min-width:58px;text-align:right}
+.track{flex:1;position:relative;height:6px;background:var(--line);border-radius:8px}
+.track:after{content:"";position:absolute;left:50%;top:-3px;height:12px;border-left:1px solid var(--muted)}
+.track i{display:block;position:absolute;height:100%;background:currentColor;border-radius:8px}
+.market-full{grid-column:1/-1;padding:0;font-size:13px}
+.wrap .meta,.wrap .muted{color:var(--muted);font-size:12px}
+.limit-up .parambar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.limit-up .lu-stat{border:none;border-radius:14px;background:var(--tint);padding:9px 12px;color:var(--muted)}
+.lu-stat b{display:block;font-size:19px}
+.lu-stat:nth-child(4){grid-column:span 2;background:linear-gradient(to right,#648eff32 61.11%,var(--tint) 61.11%)}
+.limit-up .lu-row{padding:10px 0;border-color:var(--line);font-size:13px}
+.lu-row b{flex-basis:80px}
+.wrap .rotation-radar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rotation-radar .radar-q,.wrap .card{margin:0;border:1px solid var(--line);border-radius:17px;padding:17px;background:var(--tint)}
+.rotation-radar .radar-q:first-child{background:#ff526610}.rotation-radar .radar-q:nth-child(3){background:#10bb8014}
+.radar-q:first-child .radar-title{color:var(--up)}.radar-q:nth-child(3) .radar-title{color:var(--down)}
+#sec-events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#sec-events>*:not(article){grid-column:1/-1}.card:before{display:none}
+.wrap .toc{position:fixed;top:auto;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;flex-wrap:nowrap;overflow:auto;scrollbar-width:none;gap:2px;border-radius:40px;background:var(--dock);padding:6px;box-shadow:0 10px 35px #112c6033,inset 0 1px 2px var(--edge)}
+.wrap .toc a{white-space:nowrap;flex:none;border:none;background:transparent;color:var(--dim);padding:10px 17px;border-radius:30px;font-size:14px;transition:background .22s}
+.wrap .toc a:hover{background:var(--tint)}.wrap .toc a.active{background:linear-gradient(145deg,#399cff,#3157ed);color:white;box-shadow:inset 0 1px 3px #fff9,0 3px 9px #2267fe42}
+.wrap [id^=sec-]{scroll-margin-top:14px}
+@media(max-width:1000px){.wrap,#sec-events{grid-template-columns:100%}#sec-limitup{grid-column:1}.kpi-strip{grid-template-columns:repeat(2,1fr)}.wrap .rotation-radar{grid-template-columns:1fr}}
+@media(max-width:650px){body{padding:16px 12px 95px}.wrap{gap:12px}.wrap section,.wrap footer,header .glance{padding:16px;border-radius:19px}header h1{font-size:21px}header .sub{font-size:11px;margin:9px 0}header .glance{font-size:15px}.glance svg{opacity:.2;width:70%}.kpi-strip{gap:8px;margin-top:10px}.kpi-strip>div{padding:11px;border-radius:16px}.kpi-strip span{font-size:12px}.kpi-strip small{font-size:11px}.kpi-strip b{font-size:4.35vw}.pulse-grid{grid-template-columns:100%}.wrap .toc a{padding:9px 12px;font-size:13px}.wrap h2{font-size:17px}.wrap .toc{bottom:10px}.limit-up .lu-stat{padding:8px}.lu-stat b{font-size:16px}}
+@media(min-width:1001px){.wrap section{padding:18px 22px}.pulse-row{padding:3px 0}.wrap h2{margin-bottom:12px}.pulse-grid{row-gap:6px}.kpi-strip>div{padding:12px 18px}}
+.wrap section:target{border-color:#578fffaa}.limit-up details{margin-top:12px}.wrap .toc{z-index:500}
+#sec-market{align-self:start}
+.pair{display:flex;gap:10px;margin-bottom:8px}
+.dial{flex:1;min-width:0;display:grid;grid-template-columns:45% 55%;align-items:center;background:var(--tint);padding:10px;border-radius:18px}
+.dial h3{grid-column:1/-1;margin:0 0 6px;text-align:center;color:var(--txt);font-size:14px}
+.wheel{position:relative;max-width:148px;margin:auto;width:100%;container-type:inline-size}
+.wheel svg{display:block;width:100%}
+.wheel output{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:600 9cqw/1.5 "Segoe UI",sans-serif;color:var(--txt)}
+.keys button{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:var(--txt);font:13px/1.6 "Microsoft YaHei";padding:4px;border-radius:8px;cursor:pointer}
+.keys button[aria-pressed=true]{background:var(--glass);box-shadow:0 2px 6px #20406014}
+.keys b{font-family:Arial}
+#sec-limitup .parambar{display:flex;flex-wrap:wrap;margin:0 0 5px;gap:4px}
+#sec-limitup .lu-stat{padding:4px 7px;flex:auto;text-align:center}
+#sec-limitup .lu-stat b{font-size:15px}
+#sec-limitup .lu-row{padding:5px 0}
+#sec-limitup details{margin-top:4px}
+@media(min-width:1001px) and (max-width:1190px),(max-width:700px){
+.dial{display:flex;flex-direction:column;padding:6px}.wheel{max-width:124px;margin:0 auto 5px}.keys{width:100%}.keys button{font-size:12px;padding:3px}.pair{gap:5px}}
+body{padding-bottom:32px}.wrap .toc{position:sticky;top:8px;bottom:auto;transform:none;left:auto;justify-self:center;max-width:100%;margin:0;padding:4px}.wrap .toc a{padding:6px 16px}.wrap [id^=sec-]{scroll-margin-top:72px}
+.band{background:var(--tint);padding:9px 9px 13px;border-radius:16px;margin-bottom:10px}
+.band strong{font-size:13px;color:var(--cyan);margin-left:7px}
+.band>div{display:flex;text-align:center}
+.band>div>div{flex:1;display:grid;line-height:1.5;border-left:1px solid var(--line)}
+.band>div>div:first-child{border:0}
+.band span{font-size:13px;color:var(--muted)}
+.band b{font:650 clamp(16px,1.55vw,22px)/1.5 "Segoe UI",sans-serif;letter-spacing:-.4px}
+.band em{font:650 15px/1.45 "Segoe UI",sans-serif}
+.limit-up .lu-row b{flex-basis:54px}.weak b{color:var(--down)}
+.wrap .rotation-radar{grid-template-columns:repeat(4,1fr)}
+#sec-sources ul{padding-left:20px}#sec-sources li{padding:5px;font-size:14px}
+@media(max-width:1100px){.wrap .rotation-radar{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.wrap .rotation-radar{grid-template-columns:1fr}.wrap .toc a{font-size:12px;padding:7px 10px}.band:nth-of-type(2)>div{display:grid;grid-template-columns:repeat(6,1fr);row-gap:8px}.band:nth-of-type(2)>div>div{grid-column:span 3}.band:nth-of-type(2)>div>div:nth-child(n+3){grid-column:span 2}.band:nth-of-type(2)>div>div:nth-child(3){border:0}.band b{font-size:clamp(13px,4vw,18px)}.band em{font-size:13px}.band{padding:8px 0}.wrap #sec-market{padding:12px}.wrap .toc{max-width:calc(100vw - 24px)}}
+@media(min-width:1001px){.wrap{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.band{padding:15px 8px 19px}.band strong{display:block;margin-bottom:6px}#sec-market{align-self:stretch}.band b{font-size:clamp(16px,1.48vw,21px)}}@media(max-width:650px){.wrap .toc a{padding:6px 1.7vw}.wrap .toc{max-width:calc(100vw - 40px)}} #sec-events .card{min-height:0;padding:15px}#sec-events .card .idx{display:inline-block;margin:0 8px 0 0}#sec-events .card h3{display:inline;font-size:16px}#sec-events .event-detail{padding:0}#sec-events h2{margin:0}
+.brief,.impact,.deep,.thesis{font-size:14px;line-height:1.75}
+.brief{border-top:1px solid var(--line);padding-top:10px}
+.brief .lu-row b{flex-basis:42px;color:var(--cyan)}
+.thesis{font-weight:600;margin:7px 0}
+.wrap .rotation-radar{margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rotation-radar .radar-q:nth-child(3){background:#e1a01410}.radar-q:nth-child(3) .radar-title{color:var(--amber)}
+.rotation-radar .radar-q:nth-child(4){background:#10bb8014}.radar-q:nth-child(4) .radar-title{color:var(--down)}
+.wrap .radar-q p{font-size:14px;margin:7px 0}.wrap .radar-q .muted{border-top:1px solid var(--line);padding-top:9px}
+.rank{white-space:nowrap;color:var(--cyan);font-weight:700}
+.impact{margin:8px 0}.impact b,.deep>b{color:var(--cyan)}
+.deep p{margin:4px 0 12px}.wrap #sec-events{align-items:start}
+.deep .score-grid{grid-template-columns:1fr 1fr}.deep .score-body{display:block}
+@media(max-width:700px){.wrap .rotation-radar,.deep .score-grid{grid-template-columns:1fr}}
+.wrap .card .impact{color:var(--txt)}@media(min-width:1001px){.wrap #sec-events.flow{grid-auto-rows:2px;row-gap:0}.flow>article{width:100%}}
+.band b{font:750 clamp(17px,1.66vw,24px)/1.5 "Segoe UI",sans-serif;letter-spacing:-.55px}
+.band .up{color:var(--up)}.band .down{color:var(--down)}.band .flat{color:var(--txt)}
+html[data-theme=dark] .band .up{color:#ff8da1!important}html[data-theme=dark] .band .down{color:#58e4b6!important}.band span{font-weight:600;color:var(--txt)}.band em{font-weight:650}
+.route{margin:16px 0;padding:16px;background:var(--tint);border-radius:16px;font-size:14px}
+.route h3{font-size:16px;margin:0}.route p{margin:5px 0 10px}
+.route ol{display:grid;grid-template-columns:repeat(5,1fr);padding:0;list-style:none;margin:16px 0 0}
+.route li{border-top:2px solid var(--line);padding:11px 14px 0 0;position:relative}
+.route li:before{content:"";position:absolute;top:-5px;left:0;border-radius:50%;background:var(--cyan);width:8px;height:8px;box-shadow:0 0 0 4px var(--tint)}
+.route time{display:block;font-size:13px;color:var(--cyan);font-weight:650}.route li p{font-size:13px;color:var(--dim)}
+.ratings{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:12px;color:var(--muted)}
+.ratings small{padding:2px 8px;background:var(--tint);border-radius:7px;font-size:12px;font-weight:650;color:var(--cyan)}
+.ratings .timing{background:var(--glass);color:var(--txt)}
+@media(max-width:930px){.route ol{display:block}.route li{border:0;border-left:2px solid var(--line);padding:0 0 4px 16px}.route li:before{top:6px;left:-5px}.route time{display:inline-block;margin-right:10px}}
+@media(max-width:650px){.band b{font-size:clamp(14px,4.65vw,21px)}.route{padding:13px}.route time{display:block}}
+
+/* 第七版。复用原主题变量。移动端将三问与风险逐条堆叠。 */
+header .glance{font-size:15px;padding:18px 24% 16px 24px}
+.glance>span{display:block;margin:5px 0;font-weight:400}
+.glance strong{margin-right:8px}.glance small a,.alerts strong{color:var(--cyan)}
+.glance svg{width:27%}
+.alerts{list-style:none;padding:0!important;margin:12px 0}
+#sec-sources .alerts li{display:grid;grid-template-columns:144px 1.4fr 1fr;gap:18px;border-top:1px solid var(--line);padding:14px 0;align-items:start}
+.alerts p{margin:0}.alerts b{font-size:16px}.alerts em{display:block;font-size:13px;color:var(--muted);font-style:normal}
+@media(max-width:760px){header .glance{padding:15px;font-size:14px}.glance strong{display:block}.glance svg{opacity:.12}#sec-sources .alerts li{grid-template-columns:1fr;gap:6px}.alerts em{display:inline;margin-left:10px}}
+</style></head>
+
+<!-- 每日更新 data-as-of、标题和可见日期。此样例继承 08:34 原报，并非严格 08:00 快照。 -->
+
+<body data-as-of="2026-12-18T08:00+08:00" data-report-type="盘前早报"><div class="wrap">
+<!-- 截止与生成分列；页面只做本地展示。 -->
+<header><button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">☾</button>
+<h1><svg class="logo" viewBox="0 0 40 40"><path d="M10 26V19M17 29V12M24 24V16M31 20V9" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>A股盘面 · 盘前早报</h1><p class="sub">消息截止 2026-12-18 08:00 ｜ 实际生成 2026-12-18 08:00（北京时间）｜ A 股取 2026-12-17 收盘 ｜ 红涨绿跌</p>
+<p class="glance"><svg viewBox="0 0 450 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="w"><stop stop-color="#25e2de"/><stop offset=".54" stop-color="#2473fa"/><stop offset="1" stop-color="#9255fc"/></linearGradient></defs><path d="M0 80 C140 -110 195 260 310 80 S465 -30 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 81 C140 -107 195 257.4 310 80.7 S465 -27 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 82 C140 -104 195 254.8 310 81.4 S465 -24 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 83 C140 -101 195 252.2 310 82.1 S465 -21 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 84 C140 -98 195 249.6 310 82.8 S465 -18 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 85 C140 -95 195 247 310 83.5 S465 -15 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 86 C140 -92 195 244.4 310 84.2 S465 -12 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 87 C140 -89 195 241.8 310 84.9 S465 -9 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 88 C140 -86 195 239.2 310 85.6 S465 -6 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 89 C140 -83 195 236.6 310 86.3 S465 -3 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 90 C140 -80 195 234 310 87 S465 0 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 91 C140 -77 195 231.4 310 87.7 S465 3 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 92 C140 -74 195 228.8 310 88.4 S465 6 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 93 C140 -71 195 226.2 310 89.1 S465 9 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 94 C140 -68 195 223.6 310 89.8 S465 12 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 95 C140 -65 195 221 310 90.5 S465 15 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 96 C140 -62 195 218.4 310 91.2 S465 18 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 97 C140 -59 195 215.8 310 91.9 S465 21 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 98 C140 -56 195 213.2 310 92.6 S465 24 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 99 C140 -53 195 210.6 310 93.3 S465 27 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 100 C140 -50 195 208 310 94 S465 30 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 101 C140 -47 195 205.4 310 94.7 S465 33 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 102 C140 -44 195 202.8 310 95.4 S465 36 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 103 C140 -41 195 200.2 310 96.1 S465 39 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 104 C140 -38 195 197.6 310 96.8 S465 42 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 105 C140 -35 195 195 310 97.5 S465 45 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 106 C140 -32 195 192.39999999999998 310 98.2 S465 48 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 107 C140 -29 195 189.8 310 98.9 S465 51 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 108 C140 -26 195 187.2 310 99.6 S465 54 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 109 C140 -23 195 184.6 310 100.3 S465 57 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 110 C140 -20 195 182 310 101 S465 60 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 111 C140 -17 195 179.39999999999998 310 101.7 S465 63 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 112 C140 -14 195 176.8 310 102.4 S465 66 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 113 C140 -11 195 174.2 310 103.1 S465 69 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 114 C140 -8 195 171.6 310 103.8 S465 72 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 115 C140 -5 195 169 310 104.5 S465 75 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 116 C140 -2 195 166.39999999999998 310 105.2 S465 78 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 117 C140 1 195 163.8 310 105.9 S465 81 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 118 C140 4 195 161.2 310 106.6 S465 84 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 119 C140 7 195 158.6 310 107.3 S465 87 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 120 C140 10 195 156 310 108 S465 90 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 121 C140 13 195 153.39999999999998 310 108.7 S465 93 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 122 C140 16 195 150.8 310 109.4 S465 96 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 123 C140 19 195 148.2 310 110.1 S465 99 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 124 C140 22 195 145.6 310 110.8 S465 102 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 125 C140 25 195 143 310 111.5 S465 105 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 126 C140 28 195 140.39999999999998 310 112.19999999999999 S465 108 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 127 C140 31 195 137.8 310 112.9 S465 111 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 128 C140 34 195 135.2 310 113.6 S465 114 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 129 C140 37 195 132.6 310 114.3 S465 117 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 130 C140 40 195 130 310 115 S465 120 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 131 C140 43 195 127.4 310 115.69999999999999 S465 123 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 132 C140 46 195 124.79999999999998 310 116.4 S465 126 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 133 C140 49 195 122.19999999999999 310 117.1 S465 129 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 134 C140 52 195 119.6 310 117.8 S465 132 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 135 C140 55 195 117 310 118.5 S465 135 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 136 C140 58 195 114.4 310 119.19999999999999 S465 138 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 137 C140 61 195 111.79999999999998 310 119.9 S465 141 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 138 C140 64 195 109.19999999999999 310 120.6 S465 144 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 139 C140 67 195 106.6 310 121.3 S465 147 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 140 C140 70 195 104 310 122 S465 150 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 141 C140 73 195 101.4 310 122.69999999999999 S465 153 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 142 C140 76 195 98.79999999999998 310 123.4 S465 156 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 143 C140 79 195 96.19999999999999 310 124.1 S465 159 500 60" fill="none" stroke="white" stroke-opacity=".55"/><path d="M0 144 C140 82 195 93.6 310 124.8 S465 162 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 145 C140 85 195 91 310 125.5 S465 165 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 146 C140 88 195 88.4 310 126.19999999999999 S465 168 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/><path d="M0 147 C140 91 195 85.79999999999998 310 126.9 S465 171 500 60" fill="none" stroke="url(#w)" stroke-opacity=".55"/></svg>
+<span><strong>昨日资金去了哪里？</strong>沪深成交约1.35万亿元、缩量约503亿元。财联社14:22资金快照偏向5G、光通信和消费电子；收盘连板由5只增至8只，但回暖仍集中于题材。</span>
+<span><strong>隔夜什么改变了判断？</strong>纳指收涨4.14%，但美光披露强业绩后盘后一度跌逾7%。海外风险偏好回升，存储板块的业绩与定价尚未同向。 富时中国A50期指连续夜盘收涨0.57%（财联社05:33，区别于A股现货）。</span>
+<span><strong>开盘后看什么？</strong>09:25看机器人和网络安全是否有多只个股同步参与；10:00对比同时间成交与上涨家数。若只剩高标、放量却不扩散，不视为广泛修复。</span>
+<small><a href="#sec-radar">昨日轮动</a>　<a href="#sec-events">隔夜依据</a>　<a href="#sec-timetable">验证条件</a></small></p><div class="kpi-strip">
+<div><span>沪深成交</span><b class="down">1.35万亿元</b><small>较 12/16 缩量约503亿元</small></div>
+<div><span>封板率</span><b class="up">64%</b><small>财联社；48封板、27炸板</small></div>
+<div><span>隔夜纳指</span><b class="up">+4.14%</b><small>美东 12/17 正常时段</small></div>
+<div><span>美光盘后</span><b class="down">一度跌逾7%</b><small>07:13 报价，非收盘收益</small></div>
+</div></header><nav class="toc" aria-label="目录"><a href="#sec-market">行情</a><a href="#sec-limitup">涨跌停</a><a href="#sec-radar">轮动</a><a href="#sec-timetable">时间轴</a><a href="#sec-events">精选</a><a href="#sec-sources">风险</a></nav>
+<!-- 指数卡按当地最近完整交易时段；成交额不缺省为零。 -->
+<section id="sec-market"><h2>隔夜与上一交易日行情</h2>
+<div class="band"><strong>A 股</strong><div>
+<div><span>上证指数</span><b class="down">3,616.04</b><em class="down">-0.17%</em></div>
+<div><span>科创50</span><b class="down">1,340.12</b><em class="down">-0.27%</em></div>
+<div><span>创业板指</span><b class="up">2,366.47</b><em class="up">+0.31%</em></div>
+</div></div>
+<div class="band"><strong>港美股</strong><div>
+<div><span>恒生指数</span><b class="down">21,872.67</b><em class="down">-0.38%</em></div>
+<div><span>恒生科技</span><b class="down">3,553.97</b><em class="down">-0.08%</em></div>
+<div><span>纳斯达克综指</span><b class="up">24,420.18</b><em class="up">+4.14%</em></div>
+<div><span>标普500</span><b class="up">7,196.60</b><em class="up">+3.19%</em></div>
+<div><span>道琼斯</span><b class="up">48,973.79</b><em class="up">+2.21%</em></div>
+</div></div>
+<details class="market-full"><summary>行情日期、成交额和来源</summary><div class="parambar">
+<span>上证指数：3,616.04，-0.17%；2026-12-17 当地收盘；成交额 6,242.71亿元（指数行情口径）；<a class="source" href="https://qt.gtimg.cn/q=sh000001" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>创业板指：2,366.47，+0.31%；2026-12-17 当地收盘；成交额 3,403.55亿元（指数行情口径）；<a class="source" href="https://qt.gtimg.cn/q=sz399006" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>科创50：1,340.12，-0.27%；2026-12-17 当地收盘；成交额 839.27亿元（指数行情口径）；<a class="source" href="https://qt.gtimg.cn/q=sh000688" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>恒生指数：21,872.67，-0.38%；2026-12-17 当地收盘；成交额 港股大市1,504.26亿港元；<a class="source" href="https://qt.gtimg.cn/q=hkHSI" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>恒生科技：3,553.97，-0.08%；2026-12-17 当地收盘；成交额 未列指数成交额；<a class="source" href="https://qt.gtimg.cn/q=hkHSTECH" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>道琼斯：48,973.79，+2.21%；2026-12-17 当地收盘；成交额 未列指数成交额；<a class="source" href="https://qt.gtimg.cn/q=usDJI" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>纳斯达克综指：24,420.18，+4.14%；2026-12-17 当地收盘；成交额 未列指数成交额；<a class="source" href="https://qt.gtimg.cn/q=usIXIC" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+<span>标普500：7,196.60，+3.19%；2026-12-17 当地收盘；成交额 未列指数成交额；<a class="source" href="https://qt.gtimg.cn/q=usINX" target="_blank" rel="noopener noreferrer">腾讯行情（12/17收盘）</a></span>
+</div></details><div class="meta">12/16 → 12/17：沪深约1.40万亿 → 约1.35万亿元（较上日少503亿元）；财联社涨停33 → 48、炸板21 → 27、封板率61% → 64%、连板5 → 8。12/17有2只旧连板晋级。12/17智通统计2,726只上涨、2,615只下跌；T−1未获同源精确广度。14时段资金快照详见轮动对照，不等于收盘。 · <a class="source" href="https://www.cls.cn/detail/2563855" target="_blank" rel="noopener noreferrer">收盘对照</a></div></section>
+<!-- 封板率 = 涨停 /（涨停 + 炸板），统计口径保持一致。 -->
+<section id="sec-limitup"><h2>涨跌停梯队与情绪结构</h2><div class="limit-up"><div class="meta">财联社 12/17 收盘（不含ST、退市股；新股未另拆）</div><div class="parambar">
+<span class="lu-stat">涨停 <b>48</b></span>
+<span class="lu-stat">炸板 <b>27</b></span>
+<span class="lu-stat">连板 <b>8</b></span>
+<span class="lu-stat">封板率 <b>64%</b></span>
+<span class="lu-stat">跌停 <b>同源未核实</b></span>
+</div><p class="thesis">连续板名单交叉核对金融界及收盘复盘，累计板单独说明；二六三和国光电器同时属于2连板和累计板。晋级率40%=上日5只连板中2只晋级，不等于封板率。</p>
+<div class="lu-row"><b>4连板</b><span>首开股份（09:25首封，机器人为题材口径）</span></div>
+<div class="lu-row"><b>3连板</b><span>电科芯片（09:25首封，中电科系）</span></div>
+<div class="lu-row"><b>2连板 ×6</b><span>汇源通信、千里科技、思特奇、国光电器、鸣志电器、二六三</span></div>
+<div class="lu-row"><b>首板代表</b><span>北特科技、秦安股份、电科网安（反包）</span></div>
+<div class="lu-row"><b>累计板另列</b><span>二六三8天6板、国光电器8天4板</span></div>
+<div class="lu-row"><b>跌停代表</b><span>华东重机、荣联科技</span></div>
+<div class="meta">财联社未核实同口径跌停；另有看盘宝8只、证券时报·数据宝25只，口径不可混算。华东重机、荣联科技盘中开板后仍各录得3连跌停。 · <a class="source" href="https://api3.cls.cn/share/article/2564909?app=&amp;os=android&amp;sv=855" target="_blank" rel="noopener noreferrer">涨停口径</a> · <a class="source" href="https://m.jrj.com.cn/madapter/finance/2026/12/17160159545154.shtml" target="_blank" rel="noopener noreferrer">连板名单</a></div></div></section>
+<!-- 雷达仅限 T 日观察；没有可核验的分时范围则不绘制盘中路径。 -->
+<section id="sec-radar"><h2>板块轮动雷达</h2><div class="meta">2026-12-17 收盘。行业口径与题材分列；资金流或广度未核实的项目不填。</div><div class="rotation-radar">
+<div class="radar-q"><div class="radar-title">看涨候选｜网络安全（题材）</div><div class="radar-body"><div class="radar-item">早盘网络安全异动，收盘二六三8天6板、电科网安反包，证通电子午后封板；不是全软件行业同涨。分歧时重点看中腰部封板是否仍在。 · <a class="source" href="https://finance.eastmoney.com/a/202612173957964631.html" target="_blank" rel="noopener noreferrer">收盘来源</a></div></div></div>
+<div class="radar-q"><div class="radar-title">持续强势｜人形机器人、消费电子（题材）</div><div class="radar-body"><div class="radar-item">首开股份4连板、鸣志电器2连板，北特科技涨停；国光电器8天4板、慧为智能涨停。强度落在少数标的，次日是否向低位扩散待确认。 · <a class="source" href="https://fund.eastmoney.com/a/202612173957884169.html" target="_blank" rel="noopener noreferrer">收盘来源</a></div></div></div>
+<div class="radar-q"><div class="radar-title">高位回避｜情绪股分歧</div><div class="radar-body"><div class="radar-item">累计板不等于连续板。华东重机、荣联科技尾盘仍封跌停，提示高标接力和亏钱效应可以并存。 · <a class="source" href="https://api3.cls.cn/share/subject/1103?os=CailianpressWeb&amp;sv=860" target="_blank" rel="noopener noreferrer">收盘来源</a></div></div></div>
+<div class="radar-q"><div class="radar-title">主跌回避｜房屋建设、光伏（行业/板块）</div><div class="radar-body"><div class="radar-item">东方财富收评列房屋建设、光伏靠后；财联社盘面另见多只光伏ETF领跌。与机器人题材中的地产公司表现不矛盾。 · <a class="source" href="https://fund.eastmoney.com/a/202612173957884169.html" target="_blank" rel="noopener noreferrer">收盘来源</a></div></div></div>
+</div><h3>轮动兑现对照</h3><div class="mom-winrate">12/16 → 12/17，主要为有出处的两日代表性观察，不是统一分类口径的强度排名或回测。午间快讯不替代收盘。</div><table class="mom-table"><thead><tr><th>方向</th><th>T−1</th><th>T</th><th>判定</th></tr></thead><tbody>
+<tr><td>人形机器人</td><td>12/16 已有机器人个股活跃，首开3板</td><td>首开4板、鸣志2板、北特涨停 · <a class="source" href="https://api3.cls.cn/share/subject/1103?os=CailianpressWeb&amp;sv=860" target="_blank" rel="noopener noreferrer">来源</a></td><td><span class="vb-mark v-ok">延续</span></td></tr>
+<tr><td>消费电子</td><td>12/16 已活跃，非大消费全线走强</td><td>国光电器8天4板，慧为智能涨停 · <a class="source" href="https://fund.eastmoney.com/a/202612173957884169.html" target="_blank" rel="noopener noreferrer">来源</a></td><td><span class="vb-mark v-ok">延续</span></td></tr>
+<tr><td>通信 / 算力</td><td>12/16 东方财富收评列CPO居前</td><td>通信设备仍靠前；财联社14:22快照列光通信净流入，不能等同全体CPO走强 · <a class="source" href="https://www.cls.cn/detail/2564738" target="_blank" rel="noopener noreferrer">来源</a></td><td><span class="vb-mark v-part">分化</span></td></tr>
+<tr><td>半导体</td><td>12/16 成长盘中强，科创50收平</td><td>科创50跌0.27%，与电科芯片高标并存；指数仅为代理指标 · <a class="source" href="https://fund.eastmoney.com/a/202612173957884169.html" target="_blank" rel="noopener noreferrer">来源</a></td><td><span class="vb-mark v-part">分化</span></td></tr>
+<tr><td>5G资金快照</td><td>12/16 14:19 净流入超101亿元</td><td>12/17 14:22 净流入超69亿元；同供应商盘中快照，非收盘 · <a class="source" href="https://www.cls.cn/detail/2564738" target="_blank" rel="noopener noreferrer">来源</a></td><td><span class="vb-mark v-part">转弱</span></td></tr>
+</tbody></table></section><section id="sec-timetable"><h2>今日观察时间轴（北京时间）</h2><div class="timetable">
+<div class="tt-item"><time class="tt-time">08:00前已知</time><div class="tt-text">日本11月核心CPI已发布；利率决定和记者会仍属预告。 · <a class="source" href="https://finance.sina.com.cn/7x24/2026-12-18/doc-inkepaiq3194197.shtml" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">09:25</time><div class="tt-text">集合竞价结束后观察：机器人、网络安全能否从高标扩散到非高标，记录上涨家数。 · <a class="source" href="https://api3.cls.cn/share/subject/1103?os=CailianpressWeb&amp;sv=860" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">10:00</time><div class="tt-text">开盘跟踪：用同时间成交与上涨家数核验扩散；存储关注美光正股上涨、盘后下跌后的分化。 · <a class="source" href="https://m.cls.cn/telegraph?id=1233266" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">日内</time><div class="tt-text">深圳GAIR人工智能与机器人大会开幕预告。新技术演示、客户验证与量产须分开看。 · <a class="source" href="https://gair.leiphone.com/gair/gair2026" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">日内</time><div class="tt-text">日本央行两日会议结束，决议发布时间未固定；先核官方声明，再对照日元、日债收益率，切勿把当前预期写成结果。 · <a class="source" href="https://www.boj.or.jp/about/calendar" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">14:30</time><div class="tt-text">日本央行行长发布会预告（东京15:30）；关注对后续调整路径的表述。 · <a class="source" href="https://www.boj.or.jp/about/calendar" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+<div class="tt-item"><time class="tt-time">15:00</time><div class="tt-text">中金所2612股指期货交割日：关注近月、次月基差与尾盘成交。指数方向不能仅用交割解释。 · <a class="source" href="https://www.ciccwmf.cn/ywdt/93658.jhtml" target="_blank" rel="noopener noreferrer">依据</a></div></div>
+</div></section><!-- 影响和时效为独立编辑评分；境内市场反应未知时不打验证分。 -->
+<section id="sec-events"><h2>盘前精选 · 15 条</h2><div class="meta">消息窗口：2026-12-17 15:00 至 2026-12-18 08:00（北京时间）。<details class="market-full"><summary>评分口径</summary>影响分为确定性、产业影响、增量、持续性之和。时效分按下一核对点判断，5 为今日确定、4 为今明跟踪、3 为近期、2 为待安排、1 为长期。两分独立。尚无事件后的市场反应时写待观察。</details></div><div class="event-tools"><input type="search" id="eventSearch" aria-label="搜索消息" placeholder="搜索关键词"><select id="eventCategory" aria-label="筛选类别"><option value="">全部类别</option></select><select id="eventDirection" aria-label="筛选方向"><option value="">全部方向</option><option value="pos">偏正面</option><option value="neu">中性</option><option value="neg">偏谨慎</option></select><span id="eventCount" aria-live="polite"></span></div>
+<article class="card dir-neu"><span class="idx idx-neu">01</span><h3>美光营收636.1亿美元，强财报未阻止盘后回落</h3><div class="ratings"><small class="rank">影响 19/20</small><small class="timing">时效 5/5</small><span>今日先看存储广度</span></div><div class="meta">存储 · 12/18 05:01；07:13盘后快照 · 美光IR · 中性</div><p class="fact">美光FY27 Q1营收636.1亿美元，去年同期136.4亿美元；Q2指引680±15亿美元。财联社07:13快照显示股价盘后跌逾7%。 <a class="source" href="https://investors.micron.com/news/press-release/2026/Micron-Technology-Inc--Reports-Record-Results-for-the-First-Quarter-of-Fiscal-2027/default.aspx" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>存储</b>　存储供需与盈利信号较强，但股价反应显示市场定价可能比业绩更乐观。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>营收和指引来自公司，并非第三方估计；盘后波动与常规收盘分列。</p><b>下一信号</b><p>比较国内存储芯片、模组与设备是否同涨，跟踪报价与合同交付。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 19/20</div><div class="score-body">确定性 5/5；产业影响 5/5；增量 5/5；持续性 4/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不能由美国龙头盈利直接推断国内公司毛利。</div><div class="counterview"><b class="cv-head">反方问题</b><p>盘后下跌属流动性波动，还是此前业绩预期已打得更满？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">02</span><h3>商务部：将落实中美吉隆坡经贸联合安排进一步延期</h3><div class="ratings"><small class="rank">影响 17/20</small><small class="timing">时效 4/5</small><span>跟踪双方执行文件</span></div><div class="meta">政策 · 12/17 15:16已见公开报道 · 商务部 · 偏正面</div><p class="fact">商务部表示双方经贸团队将加强沟通并落实联合安排进一步延期；发布会没有公布新的期限或逐商品细则。 <a class="source" href="https://www.mofcom.gov.cn/xwfbzt/2026/swbzklxxwfbh2026n12y17r/index.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>政策</b>　降低部分外贸行业短期政策不确定性，具体受益取决于执行文件。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>官方表态与关税、许可细则的落地要分开。</p><b>下一信号</b><p>核对双方公开文件中的到期日、税则号和生效范围。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 17/20</div><div class="score-body">确定性 5/5；产业影响 5/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不得据此认定具体稀土出口许可或关税已经变更。</div><div class="counterview"><b class="cv-head">反方问题</b><p>如果延期范围只延续既有安排，增量预期还剩多少？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">03</span><h3>美光规划250亿美元美国HBM先进封装项目</h3><div class="ratings"><small class="rank">影响 17/20</small><small class="timing">时效 3/5</small><span>看建设和招标进度</span></div><div class="meta">先进封装 · 12/17 22:20 · 美光IR · 偏正面</div><p class="fact">公司宣布计划在纽约州Marcy投资250亿美元建设HBM先进封装基地，目标自2031年起支持生产。 <a class="source" href="https://investors.micron.com/news/press-release/2026/Micron-to-Invest-25-Billion-in-Marcy-New-York-for-its-First-U-S--Advanced-Packaging-Site-for-High-Bandwidth-Memory/default.aspx" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>先进封装</b>　为HBM封装设备与测试的长周期需求提供具体项目线索。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>这是和季度财报不同的建设项目；投资额不能等同2027年已确认采购。</p><b>下一信号</b><p>追踪资本开支里程碑、设备招标及量产良率。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 17/20</div><div class="score-body">确定性 5/5；产业影响 4/5；增量 4/5；持续性 4/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">具体供货商、国内订单与交付节奏未明确。</div><div class="counterview"><b class="cv-head">反方问题</b><p>项目如果延迟或缩小，哪些环节仍有独立需求？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">04</span><h3>欧洲央行加息25个基点，存款利率到2.75%</h3><div class="ratings"><small class="rank">影响 16/20</small><small class="timing">时效 4/5</small><span>跟踪欧元和短债</span></div><div class="meta">海外宏观 · 12/17 21:15 · 欧洲央行 · 偏谨慎</div><p class="fact">欧洲央行宣布上调三项关键利率各25个基点，存款机制利率自12月23日起升至2.75%。 <a class="source" href="https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.hu.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外宏观</b>　经由欧元、欧洲短债和全球折现率影响外需及高估值资产。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>会议决定是已发生事实，不能据此预告下一次必然继续上调。</p><b>下一信号</b><p>看两年期欧债、欧元及后续通胀数据是否同向。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 16/20</div><div class="score-body">确定性 5/5；产业影响 4/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">A股盘面同时受国内流动性、风险偏好影响。</div><div class="counterview"><b class="cv-head">反方问题</b><p>如果汇率反应很小，市场是否已经充分计价？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">05</span><h3>快手外卖案罚没4.17亿元，暂停新增店铺三个月</h3><div class="ratings"><small class="rank">影响 16/20</small><small class="timing">时效 4/5</small><span>看公司回应和整改</span></div><div class="meta">平台监管 · 12/17 18:00 · 市场监管总局 · 偏谨慎</div><p class="fact">监管公告对快手平台罚没合计4.17亿元，并责令暂停新增网络餐饮外卖店铺业务3个月。 <a class="source" href="https://www.samr.gov.cn/xw/zj/art/2026/art_fbfac4e540aa4fed8bb5c19195f1472f.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>平台监管</b>　平台餐饮准入与履约审核成本受关注；个案的直接影响集中在披露业务范围。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>暂停新增店铺不等于全平台停止外卖，更不等于全平台停业。</p><b>下一信号</b><p>检查公司披露的退款、商家增量与整改执行。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 16/20</div><div class="score-body">确定性 5/5；产业影响 4/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">未核实财务计提口径，不估算净利润影响。</div><div class="counterview"><b class="cv-head">反方问题</b><p>其他平台有没有相同业务和规则暴露，还是个案？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">06</span><h3>海南自贸港六项出入境措施，新增20个入境免签适用国</h3><div class="ratings"><small class="rank">影响 16/20</small><small class="timing">时效 5/5</small><span>今日生效部分措施</span></div><div class="meta">国内政策 · 12/17 晚间已公开 · 国家移民管理局 · 偏正面</div><p class="fact">国家移民管理局公布六项便利措施，其中四项自12月18日起实施；海南入境免签新增20国。 <a class="source" href="https://www.nia.gov.cn/n794014/n794021/c1832164/content.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>国内政策</b>　可能改善入境旅游、航空与住宿需求，力度取决于航班和游客消费。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>政策的是资格与手续变化，不是新增客流订单。</p><b>下一信号</b><p>跟踪入境人次、国际航班量、酒店入住率及实际免税客单。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 16/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 4/5；持续性 4/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">航运口岸和零售的弹性不同，不代表所有海南概念受益。</div><div class="counterview"><b class="cv-head">反方问题</b><p>如果客流增加而免税销售未增，主要受益环节在哪里？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">07</span><h3>13部门部署核技术应用，重点是同位素和核医疗等民用方向</h3><div class="ratings"><small class="rank">影响 16/20</small><small class="timing">时效 3/5</small><span>看项目与采购</span></div><div class="meta">产业政策 · 12/17 晚间已公开 · 国家原子能机构 · 偏正面</div><p class="fact">指导意见聚焦民用同位素保障、核医疗和核技术应用产业发展。 <a class="source" href="https://www.caea.gov.cn/n6760339/n6760347/c10827940/content.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>产业政策</b>　用于区分医用核素、设备和服务的产业传导，与前一日盘面上的核聚变题材并非同一政策对象。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>文件是产业指引，未据此确认个股合同。</p><b>下一信号</b><p>看实施细则、核素供给项目和医疗采购。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 16/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 4/5；持续性 4/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">政策叙事与收入确认之间有审批及产业化周期。</div><div class="counterview"><b class="cv-head">反方问题</b><p>是否出现可执行预算及订单，而不只是概念联动？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">08</span><h3>欧委会就数字服务法对TikTok罚款19.1亿欧元</h3><div class="ratings"><small class="rank">影响 16/20</small><small class="timing">时效 4/5</small><span>看整改和救济程序</span></div><div class="meta">平台监管 · 12/17 欧委会午间简报 · 欧盟委员会 · 偏谨慎</div><p class="fact">欧委会称TikTok部分产品设计未充分应对相关风险，依据《数字服务法》罚款19.1亿欧元。 <a class="source" href="https://ec.europa.eu/commission/presscorner/detail/en/ip_26_2854" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>平台监管</b>　把欧盟平台治理从合规风险变成可量化的执法事件，后续产品设计变更可能影响平台运营。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>罚款指向特定平台、法域与争议事项，不是普遍适用的罚款规模。</p><b>下一信号</b><p>跟踪平台回应、产品整改时间表与法律救济。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 16/20</div><div class="score-body">确定性 5/5；产业影响 4/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">未据此推算其他平台广告收入。</div><div class="counterview"><b class="cv-head">反方问题</b><p>整改如果只针对欧盟用户，影响是否主要限于当地？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">09</span><h3>美股全线上扬，纳指涨4.14%</h3><div class="ratings"><small class="rank">影响 15/20</small><small class="timing">时效 5/5</small><span>今日核验扩散</span></div><div class="meta">海外行情 · 12/18 05:44 · 新华社 · 偏正面</div><p class="fact">美东12/17收盘：道指+2.21%，标普500 +3.19%，纳综+4.14%。 <a class="source" href="https://www3.xinhuanet.com/world/20261218/041fcd65b34a492c89026cb07dafe7b4/c.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外行情</b>　可改善A股科技板块开盘风险偏好，但开盘和收盘是两次验证。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>三个指数是实际收盘，不能包含后来披露的美光财报反应。</p><b>下一信号</b><p>看电子、通信、计算机上涨是否从少数权重扩至成分股。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 15/20</div><div class="score-body">确定性 5/5；产业影响 4/5；增量 4/5；持续性 2/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">隔夜单日上涨不是中期趋势确认。</div><div class="counterview"><b class="cv-head">反方问题</b><p>若A股仅竞价跳空、随后缩量回落，传导还成立吗？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">10</span><h3>日本11月核心CPI升至2.6%，央行决议仍待公布</h3><div class="ratings"><small class="rank">影响 15/20</small><small class="timing">时效 5/5</small><span>今日等日本央行决议</span></div><div class="meta">海外宏观 · 12/18 07:45已见报道 · 新浪财经快讯 · 偏谨慎</div><p class="fact">日本11月全国核心CPI（剔除生鲜）同比2.6%，10月2.2%；剔除生鲜和能源后的CPI同比2.2%，与上月持平。 <a class="source" href="https://finance.sina.com.cn/7x24/2026-12-18/doc-inkepaiq3194197.shtml" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外宏观</b>　核心与进一步剔除能源的指标走势分化。先看决议与指引，再看日元和日债能否维持同向变化。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>这里是日本全国数据，不是此前东京CPI；通胀数据和政策决定分开。</p><b>下一信号</b><p>跟踪决议文本、14:30新闻发布会、日元及日本短债收益率。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 15/20</div><div class="score-body">确定性 4/5；产业影响 4/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">数据偏强不等于决议已确定；绝对涨幅也不等于超预期。</div><div class="counterview"><b class="cv-head">反方问题</b><p>若决议后的日元反应短暂，市场是否早已计价？</p></div></div></details></article>
+<article class="card dir-neu"><span class="idx idx-neu">11</span><h3>英格兰银行维持4%，投票5比4</h3><div class="ratings"><small class="rank">影响 14/20</small><small class="timing">时效 4/5</small><span>看英镑与短债</span></div><div class="meta">海外宏观 · 12/17 20:00 · 英格兰银行 · 中性</div><p class="fact">英国央行以5比4维持政策利率4%。 <a class="source" href="https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2026/december-2026" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外宏观</b>　英欧决定分化，不能把欧央行加息简单理解为所有市场同步收紧。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>窄票差是政策分歧信号，不是下次行动承诺。</p><b>下一信号</b><p>看薪资、通胀与下份纪要。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 14/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 3/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">人民币资产的直接传导弱于美元和国内流动性。</div><div class="counterview"><b class="cv-head">反方问题</b><p>英镑、英国短债是否真的反映出新的路径预期？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">12</span><h3>耐克季度利润下降31%，库存降3%</h3><div class="ratings"><small class="rank">影响 14/20</small><small class="timing">时效 4/5</small><span>看订单及品牌宽度</span></div><div class="meta">海外财报 · 12/18（美东12/17盘后） · 耐克IR · 偏谨慎</div><p class="fact">耐克FY27 Q2净利润5.43亿美元，同比降31%；库存75亿美元，同比降3%，毛利率40.8%。 <a class="source" href="https://about.nike.com/en/newsroom/releases/nike-inc-reports-fiscal-2027-second-quarter-results" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外财报</b>　库存减少与利润压力同在，下游品牌利润不能直接等同代工订单变化。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>利润端还受税率、折扣、汇率及渠道组合影响。</p><b>下一信号</b><p>看运动品类的新订单、客户排产与地区收入。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 14/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 3/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不能由单一品牌推断整个服饰出口景气。</div><div class="counterview"><b class="cv-head">反方问题</b><p>库存下降来自终端改善，还是主动压货？</p></div></div></details></article>
+<article class="card dir-neg"><span class="idx idx-neg">13</span><h3>商务部对三家欧盟企业在华实体启动补贴影响初查</h3><div class="ratings"><small class="rank">影响 14/20</small><small class="timing">时效 3/5</small><span>看正式公告</span></div><div class="meta">政策 · 12/17 下午发布会 · 商务部 · 偏谨慎</div><p class="fact">已向三家欧盟企业在华实体发调查问题单，商务部表示将视初查决定是否发公告启动正式调查。 <a class="source" href="https://www.mofcom.gov.cn/xwfbzt/2026/swbzklxxwfbh2026n12y17r/index.html" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>政策</b>　可能影响部分欧企经营预期，目前无法确认公司名单或行业量化敞口。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>初步调查不等于正式立案、采取措施或最终结论。</p><b>下一信号</b><p>等待公告是否给出主体、范围与时间。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 14/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 4/5；持续性 2/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不从国别直接推断供应链影响。</div><div class="counterview"><b class="cv-head">反方问题</b><p>若没有启动正式调查，哪些影响只是短期情绪？</p></div></div></details></article>
+<article class="card dir-pos"><span class="idx idx-pos">14</span><h3>星钥半导体披露单片全彩MicroLED微显示屏点亮</h3><div class="ratings"><small class="rank">影响 14/20</small><small class="timing">时效 3/5</small><span>看工艺验证与样品交付</span></div><div class="meta">端侧硬件 · 12/18 07:27 · 新浪财经引公司 · 偏正面</div><p class="fact">公司披露通过8英寸硅基氮化镓和晶圆级混合键合，点亮垂直堆叠单片全彩MicroLED微显示屏。 <a class="source" href="https://finance.sina.com.cn/7x24/2026-12-18/doc-inkepahy0692295.shtml" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>端侧硬件</b>　从单色、双色样品走向单片全彩点亮是一项工程进展；是否能降本还看良率与稳定性。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>阶段仅为点亮，不等于量产、客户定点或商业订单。</p><b>下一信号</b><p>跟踪亮度均匀性、可靠性、全彩良率和样品交付。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 14/20</div><div class="score-body">确定性 4/5；产业影响 3/5；增量 4/5；持续性 3/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不能把微显示验证直接外推成数据中心光互联订单。</div><div class="counterview"><b class="cv-head">反方问题</b><p>从点亮到可复制量产，良率和成本是否有可比数据？</p></div></div></details></article>
+<article class="card dir-neu"><span class="idx idx-neu">15</span><h3>美国初请降至18.1万，单周就业信号偏紧</h3><div class="ratings"><small class="rank">影响 13/20</small><small class="timing">时效 4/5</small><span>看短端利率与后续初请</span></div><div class="meta">海外宏观 · 12/17 21:30 · 美国劳工部 · 中性</div><p class="fact">截至12月12日当周，经季调初请18.1万，较修正后的上周降1.4万。 同份报告显示，四周均值18.7万，续请增加3万至168.3万。 <a class="source" href="https://www.dol.gov/sites/dolgov/files/OPA/newsreleases/ui-claims/20261879.pdf" target="_blank" rel="noopener noreferrer">原文</a></p><p class="impact"><b>海外宏观</b>　就业韧性可能支持需求，也可能延长偏紧利率预期。</p><details class="event-detail"><summary>展开分析、验证与反方问题</summary><div class="deep"><b>客观分析</b><p>季节性可能在年底放大单周波动。</p><b>下一信号</b><p>看四周均值、续请和短端美债收益率是否验证。</p><div class="score-grid"><div class="score"><div class="score-head">事件影响 · 13/20</div><div class="score-body">确定性 5/5；产业影响 3/5；增量 3/5；持续性 2/5</div></div><div class="score"><div class="score-head">市场验证 · 待观察</div><div class="score-body">A股事件后的广度、成交和持续性，等待开盘核验。</div></div></div><div class="risk">不能用一周数据推断就业已全面改善。</div><div class="counterview"><b class="cv-head">反方问题</b><p>如果续请走高，初请下降的积极含义还剩多少？</p></div></div></details></article>
+</section>
+<footer id="sec-sources"><h2>个股风险提示 · 5 家</h2><ol class="alerts">
+<li><div><b>红相股份</b><em>司法程序</em></div><p>12/17晚公告，公司及四名相关人员被提起公诉，涉及欺诈发行证券和重要信息披露指控。公诉不是定罪。 · <a class="source" href="https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80200709&amp;gather=1&amp;id=12768678" target="_blank" rel="noopener noreferrer">公告报道</a></p><p><strong>后续核对　</strong>看法院文书、对财务及投资者索赔的后续披露。</p></li>
+<li><div><b>福星股份</b><em>面值退市风险</em></div><p>12/17收盘0.96元，首次低于1元；这不是已触发终止上市。 · <a class="source" href="https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=10001188&amp;gather=1&amp;id=12768914" target="_blank" rel="noopener noreferrer">公告报道</a></p><p><strong>后续核对　</strong>核对后续交易日收盘价与公告是否继续提示。</p></li>
+<li><div><b>鸣志电器</b><em>股价异动</em></div><p>12/17晚公告，2026年上半年机器人相关应用收入约占9%，公司预计对2026年度业绩不构成重大影响；两日股价涨幅偏离值累计超过20%。 · <a class="source" href="https://static.cninfo.com.cn/finalpage/2026-12-18/1225732824.PDF" target="_blank" rel="noopener noreferrer">公告报道</a></p><p><strong>后续核对　</strong>跟踪机器人业务拆分、实际订单和收入确认。</p></li>
+<li><div><b>华之杰</b><em>重组不确定性</em></div><p>12/17异动公告，拟购苏州格丽明83.5052%股权的核心条款仍未达成一致；前三季度归母净利同比下降47.52%。 · <a class="source" href="https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80667145&amp;gather=1&amp;id=12768469" target="_blank" rel="noopener noreferrer">公告报道</a></p><p><strong>后续核对　</strong>看是否签署正式协议、披露估值及盈利基础。</p></li>
+<li><div><b>交建股份</b><em>司法拍卖</em></div><p>12/17披露，控股股东所持2,000万股（总股本3.23%）拟拍卖，目前冻结；若全部成交并过户，一致行动人合计持股将从35.58%降至32.35%。 · <a class="source" href="https://www.yicai.com/news/103495340.html" target="_blank" rel="noopener noreferrer">公告报道</a></p><p><strong>后续核对　</strong>核对拍卖结果、付款过户和后续权益变动。</p></li>
+</ol><p class="meta method-note">沪深两所2026休市日历已核对，12/18为开市日，T为12/17，T−1为12/16。隔夜新闻按可取得的原始公告或有时间的报道收录。快讯覆盖：新浪回溯18页至12/17 15:00前，初筛去重后窗口内1767条；08:00复查第1页已覆盖06:26至08:00（严格过滤截止后条目）。东方财富快讯接口当次未返回有效数据，改用日期可核实的报道和原始公告。滚动快讯分页会移动，不宣称无遗漏。行业逐小时排名和同源跌停未核实；轮动对照仅有可靠的代表性/定性样本。 技术验收：通过静态结构、链接及本地脚本检查；未完成手机/桌面实际视口渲染。</p><p class="meta"><a class="source" href="https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml" target="_blank" rel="noopener noreferrer">上交所休市公告</a> · <a class="source" href="https://www.szse.cn/disclosure/notice/general/t20251222_618087.html" target="_blank" rel="noopener noreferrer">深交所休市公告</a> · <a class="source" href="https://m.cls.cn/telegraph?id=1233266" target="_blank" rel="noopener noreferrer">财联社 07:13 美光盘后快照</a> · <a class="source" href="https://kanpanbao.vip/review/20261217" target="_blank" rel="noopener noreferrer">12/17 涨停池及首封时间</a></p><p class="muted">不同来源的情绪统计不可混算。仅为公开信息整理和编辑判断，不构成任何投资建议。</p></footer></div><!-- 仅本地交互：主题记忆、筛选、导航；无自动刷新。 -->
+<script>const r=document.documentElement,b=document.getElementById("themeToggle");function theme(v){r.setAttribute("data-theme",v);b.textContent=v==="dark"?"☀":"☾";}try{theme(localStorage.getItem("wbSentimentTheme")==="dark"?"dark":"light")}catch(e){theme("light")}b.addEventListener("click",()=>{const v=r.dataset.theme==="dark"?"light":"dark";theme(v);try{localStorage.setItem("wbSentimentTheme",v)}catch(e){}});
+
+// 从静态消息生成类别选项及可见计数。
+const news=[...document.querySelectorAll('#sec-events article.card')], search=document.getElementById('eventSearch'),cat=document.getElementById('eventCategory'),dr=document.getElementById('eventDirection');
+for(const n of news){n.dataset.cat=(n.querySelector('.meta')?.textContent||'').split('·')[0].trim();n.dataset.direction=n.classList.contains('dir-pos')?'pos':n.classList.contains('dir-neg')?'neg':'neu';}
+for(const a of [...new Set(news.map(n=>n.dataset.cat))].filter(Boolean)){const o=document.createElement('option');o.textContent=o.value=a;cat.appendChild(o);}
+function filter(){let count=0;for(const n of news){n.hidden=Boolean((cat.value&&cat.value!==n.dataset.cat)||(dr.value&&dr.value!==n.dataset.direction)||!n.textContent.toLowerCase().includes(search.value.trim().toLowerCase()));if(!n.hidden)count++;}document.getElementById('eventCount').textContent=count+' / '+news.length+' 条';}
+search.addEventListener('input',filter);cat.addEventListener('change',filter);dr.addEventListener('change',filter);filter();
+</script>
+<script>const links=[...document.querySelectorAll('.toc a')];
+function mark(){
+let current=links.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.32).pop()||links[0];
+if(current===links[1]&&innerWidth>1000&&location.hash!==current.hash)current=links[0];if(scrollY+innerHeight>=document.documentElement.scrollHeight-3)current=links.at(-1);
+if(!current.classList.contains('active')){
+links.forEach(a=>a.classList.toggle('active',a===current));
+current.parentNode.scrollLeft=current.offsetLeft-current.parentNode.clientWidth/2+current.offsetWidth/2}}
+addEventListener('scroll',mark);mark();
+document.querySelectorAll('.kpi-strip>div').forEach(el=>el.onpointermove=e=>{let box=el.getBoundingClientRect();el.style.setProperty('--x',e.clientX-box.left+'px');el.style.setProperty('--y',e.clientY-box.top+'px')});
+addEventListener('hashchange',mark);document.querySelectorAll('.kpi-strip>div').forEach(el=>el.onpointerleave=()=>el.style.removeProperty('--x'));
+const note=document.querySelector('.limit-up p.muted');
+if(note){const more=document.createElement('details');more.className='market-full';more.innerHTML='<summary>统计口径与来源</summary>';note.before(more);more.append(note)}</script>
+<script>
+(()=>{
+const grid=document.querySelector('#sec-events'),wide=matchMedia('(min-width:1001px)');
+const arrange=()=>{grid.classList.toggle('flow',wide.matches);for(const item of grid.children){item.style.gridRowEnd=wide.matches?'span '+Math.ceil((item.offsetHeight+14)/2):''}}
+const watcher=new ResizeObserver(arrange);for(const item of grid.children)watcher.observe(item);wide.addEventListener('change',arrange);arrange()
+})()
+</script>
+</body></html>
